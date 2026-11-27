@@ -47,6 +47,22 @@ jobs:
           EOF
           chmod +x buildroot/board/mikoos/post-build.sh
 
+      - name: Create kernel livepatch fragment
+        run: |
+          cat > buildroot/board/mikoos/linux-livepatch.fragment << 'EOF'
+          # Kernel livepatch destegi
+          CONFIG_MODULES=y
+          CONFIG_MODULE_UNLOAD=y
+          CONFIG_KALLSYMS=y
+          CONFIG_KALLSYMS_ALL=y
+          CONFIG_DEBUG_KERNEL=y
+          CONFIG_FTRACE=y
+          CONFIG_FUNCTION_TRACER=y
+          CONFIG_DYNAMIC_FTRACE=y
+          CONFIG_UNWINDER_ORC=y
+          CONFIG_LIVEPATCH=y
+          EOF
+
       - name: Configure Buildroot
         working-directory: ./buildroot
         run: |
@@ -70,6 +86,9 @@ jobs:
           set_opt BR2_TARGET_GENERIC_HOSTNAME '"mikoos"'
           set_opt BR2_TARGET_GENERIC_ISSUE '"Welcome to MikoOS"'
           set_opt BR2_ROOTFS_POST_BUILD_SCRIPT '"board/mikoos/post-build.sh"'
+
+          # Kernel livepatch (config fragment)
+          set_opt BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES '"board/mikoos/linux-livepatch.fragment"'
 
           # Git ve bagimliliklari
           set_opt BR2_PACKAGE_GIT y
@@ -114,6 +133,15 @@ jobs:
       - name: Build MikoOS
         working-directory: ./buildroot
         run: make -j$(nproc)
+
+      - name: Verify livepatch in kernel config
+        working-directory: ./buildroot
+        run: |
+          KCONF=$(ls output/build/linux-*/.config | head -n1)
+          echo "Kernel config: $KCONF"
+          grep -E "^CONFIG_(LIVEPATCH|DYNAMIC_FTRACE|KALLSYMS_ALL|UNWINDER_ORC|MODULES)=" "$KCONF"
+          grep -q "^CONFIG_LIVEPATCH=y" "$KCONF" || {
+            echo "::error::CONFIG_LIVEPATCH kernel config'te aktif degil"; exit 1; }
 
       - name: Upload Image
         uses: actions/upload-artifact@v4
