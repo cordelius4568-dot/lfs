@@ -44,6 +44,18 @@ jobs:
 
           # rpm veritabani dizini
           mkdir -p "$TARGET_DIR/var/lib/rpm"
+
+          # Buildroot target-finalize adimi /usr/lib/rpm dizinini siliyor
+          # (rpmrc, macros, platform/ ...). rpm bunlar olmadan calismaz,
+          # bu yuzden staging'deki kopyadan geri yukluyoruz.
+          if [ -d "$STAGING_DIR/usr/lib/rpm" ]; then
+            rm -rf "$TARGET_DIR/usr/lib/rpm"
+            cp -a "$STAGING_DIR/usr/lib/rpm" "$TARGET_DIR/usr/lib/rpm"
+          else
+            echo "HATA: $STAGING_DIR/usr/lib/rpm bulunamadi" >&2
+            exit 1
+          fi
+          test -f "$TARGET_DIR/usr/lib/rpm/rpmrc" || { echo "HATA: rpmrc yok" >&2; exit 1; }
           EOF
           chmod +x buildroot/board/mikoos/post-build.sh
 
